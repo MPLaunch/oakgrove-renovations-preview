@@ -59,19 +59,19 @@
   });
 
   /* ---- one shared quote: pieces ticked and real jobs liked, from the doors to the form, tray and call bar ---- */
-  var pieces = [], preset = [], jobs = [], tray = $(".tray"), liked = $(".liked"), atForm = false;
+  var pieces = [], preset = [], hand = [], jobs = [], tray = $(".tray"), liked = $(".liked"), atForm = false;
   function flip(list, v, on) { var i = list.indexOf(v); if (on && i < 0) list.push(v); if (!on && i > -1) list.splice(i, 1); }
   var pieceOf = {};
   // what was liked on one page is still there on the next; a page's own service starts ticked
   var KEEP = "oakgrove-quote";
-  try { var was = JSON.parse(sessionStorage.getItem(KEEP)) || {}; pieces = was.pieces || []; jobs = was.jobs || []; pieceOf = was.pieceOf || {}; } catch (e) {}
-  function keep() { try { sessionStorage.setItem(KEEP, JSON.stringify({ pieces: pieces.filter(function (p) { return preset.indexOf(p) < 0; }), jobs: jobs, pieceOf: pieceOf })); } catch (e) {} }
+  try { var was = JSON.parse(sessionStorage.getItem(KEEP)) || {}; pieces = was.pieces || []; jobs = was.jobs || []; hand = was.hand || []; pieceOf = was.pieceOf || {}; } catch (e) {}
+  function keep() { try { sessionStorage.setItem(KEEP, JSON.stringify({ pieces: pieces.filter(function (p) { return preset.indexOf(p) < 0; }), jobs: jobs, hand: hand, pieceOf: pieceOf })); } catch (e) {} }
   $$("[data-job]").forEach(function (b) { pieceOf[b.dataset.job] = b.dataset.pick; });
   $$('.full input[name="pieces"]').forEach(function (i) { if (i.defaultChecked && pieces.indexOf(i.value) < 0) { preset.push(i.value); pieces.push(i.value); } });
   function like(job, on) {
     flip(jobs, job, on); flip(preset, pieceOf[job], false);
     var p = pieceOf[job];
-    if (on || !jobs.some(function (j) { return pieceOf[j] === p; })) flip(pieces, p, on);
+    if (on || hand.indexOf(p) < 0 && !jobs.some(function (j) { return pieceOf[j] === p; })) flip(pieces, p, on);
   }
   function sync(said) {
     $$('input[name="pieces"]').forEach(function (i) { i.checked = pieces.indexOf(i.value) > -1; });
@@ -99,12 +99,12 @@
       var j = b.dataset.job, on = jobs.indexOf(j) < 0; like(j, on); list(); sync(j + (on ? ": added" : ": removed"));
     });
   });
-  $$('input[name="pieces"]').forEach(function (i) { i.addEventListener("change", function () { flip(preset, i.value, false); flip(pieces, i.value, i.checked); sync(); }); });
+  $$('input[name="pieces"]').forEach(function (i) { i.addEventListener("change", function () { flip(preset, i.value, false); flip(hand, i.value, i.checked); flip(pieces, i.value, i.checked); sync(); }); });
   // the short door on the first screen: what was picked is already ticked in the full form
   var carry = $("[data-carry]"), other = $("[data-other]");
   if (carry) carry.addEventListener("click", function () {
     var to = $("#quote " + (other && other.checked ? "textarea" : "input[name=name]"));
-    setTimeout(function () { to.focus({ preventScroll: true }); }, still ? 0 : 900);
+    setTimeout(function () { to.focus({ preventScroll: true }); if (to.tagName === "TEXTAREA") to.scrollIntoView({ block: "center", behavior: still ? "auto" : "smooth" }); }, still ? 0 : 900);
   });
   // the tray steps aside while the first screen card or the form is in view
   if ("IntersectionObserver" in window) {
