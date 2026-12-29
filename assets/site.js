@@ -3,62 +3,7 @@
   var d = document, still = matchMedia("(prefers-reduced-motion:reduce)").matches;
   var $ = function (s, r) { return (r || d).querySelector(s); }, $$ = function (s, r) { return [].slice.call((r || d).querySelectorAll(s)); };
 
-  /* ---- doors and drawers ---- */
-  var cabs = $$("[data-cab]"), doors = $$(".cab"), slim = matchMedia("(max-width:999px)");
-  var isOpen = function (c) { return c.classList.contains("open"); };
-  function put(c, open) {                              // the state itself, no movement
-    c.classList.toggle("open", open);
-    if (open) c.classList.remove("still");
-    var front = $(".front", c); front.setAttribute("aria-expanded", open);
-    if (c.classList.contains("cab")) front.tabIndex = open ? -1 : 0;
-    $(".inside", c).inert = !open;
-  }
-  // two shut doors sit side by side on a phone: an open one takes the full width where it stands, an odd one out stretches
-  function arrange() {
-    var n = 0, held = null;
-    doors.forEach(function (c) {
-      c.classList.remove("lone");
-      if (isOpen(c) || c.classList.contains("c-kitchen")) c.style.order = n++;
-      else if (held) { held.style.order = n++; c.style.order = n++; held = null; }
-      else held = c;
-    });
-    if (held) { held.style.order = n++; held.classList.add("lone"); }
-  }
-  function set(c, open) {
-    if (isOpen(c) === open) return;
-    var leafy = c.classList.contains("cab"), from = c.offsetHeight;
-    clearTimeout(c.timer);
-    put(c, open);
-    if (leafy) arrange();
-    if (leafy && slim.matches && !still) {             // on a phone the cupboard makes room as its door swings
-      c.style.transition = "none"; c.style.height = ""; var to = c.offsetHeight;
-      c.style.height = from + "px"; void c.offsetHeight; c.style.transition = ""; c.style.height = to + "px";
-    }
-    if (leafy) c.timer = setTimeout(function () { c.style.height = ""; if (!isOpen(c)) c.classList.add("still"); }, still ? 0 : 1000);
-    label();
-  }
-  var all = $("[data-all]");
-  function label() { if (all) all.textContent = cabs.every(isOpen) ? "Close every door" : "Open every door"; }
-  // three jobs stand open on a computer, the first one on a phone; the rest are ajar
-  var first = slim.matches ? ["c-kitchen"] : ["c-kitchen", "c-wardrobe", "c-media"];
-  cabs.forEach(function (c) {
-    var open = first.some(function (k) { return c.classList.contains(k); });
-    put(c, open); if (!open) c.classList.add("still");
-    $(".front", c).addEventListener("click", function () {
-      var o = !isOpen(c); set(c, o);
-      var s = $(".shut", c); if (o && s) s.focus({ preventScroll: true });
-    });
-    var shut = function () { set(c, false); $(".front", c).focus({ preventScroll: true }); }, s = $(".shut", c);
-    if (s) s.addEventListener("click", shut);
-    c.addEventListener("keydown", function (e) { if (e.key === "Escape" && isOpen(c)) shut(); });
-  });
-  arrange();
-  if (all) all.addEventListener("click", function () {
-    var open = !cabs.every(isOpen), i = 0;
-    cabs.forEach(function (c) { if (isOpen(c) !== open) setTimeout(function () { set(c, open); }, still ? 0 : 110 * i++); });
-  });
-
-  /* ---- one shared quote: pieces ticked and real jobs liked, from the doors to the form, tray and call bar ---- */
+  /* ---- one shared quote: pieces ticked and real jobs liked, from the photos to the form, tray and call bar ---- */
   var pieces = [], preset = [], hand = [], jobs = [], tray = $(".tray"), liked = $(".liked"), atForm = false;
   function flip(list, v, on) { var i = list.indexOf(v); if (on && i < 0) list.push(v); if (!on && i > -1) list.splice(i, 1); }
   var pieceOf = {};
@@ -100,13 +45,17 @@
     });
   });
   $$('input[name="pieces"]').forEach(function (i) { i.addEventListener("change", function () { flip(preset, i.value, false); flip(hand, i.value, i.checked); flip(pieces, i.value, i.checked); sync(); }); });
-  // the short door on the first screen: what was picked is already ticked in the full form
-  var carry = $("[data-carry]"), other = $("[data-other]");
-  if (carry) carry.addEventListener("click", function () {
-    var to = $("#quote " + (other && other.checked ? "textarea" : "input[name=name]"));
-    setTimeout(function () { to.focus({ preventScroll: true }); if (to.tagName === "TEXTAREA") to.scrollIntoView({ block: "center", behavior: still ? "auto" : "smooth" }); }, still ? 0 : 900);
+  // the quote buttons go to the form and put the cursor in the first box
+  $$("[data-carry]").forEach(function (a) { a.addEventListener("click", function () {
+    var to = $("#quote input[name=name]"); setTimeout(function () { to.focus({ preventScroll: true }); }, still ? 0 : 900);
+  }); });
+  // on a phone the call bar never covers the box someone is typing in
+  var bar = $(".bar"), form = $("form.quote");
+  if (bar && form) form.addEventListener("focusin", function (e) {
+    var t = e.target; if (!bar.offsetHeight || !/^(text|tel|textarea)/.test(t.type)) return;
+    if (t.getBoundingClientRect().bottom > bar.getBoundingClientRect().top - 8) t.scrollIntoView({ block: "center", behavior: still ? "auto" : "smooth" });
   });
-  // the tray steps aside while the first screen card or the form is in view
+  // the tray steps aside while the form is in view
   if ("IntersectionObserver" in window) {
     var seen = [], fo = new IntersectionObserver(function (es) {
       es.forEach(function (e) { flip(seen, e.target, e.isIntersecting); });
@@ -129,21 +78,15 @@
   });
 
   /* ---- menu and "About this preview" ---- */
-  var menu = $(".menu");
-  if (menu) {
-    $$("nav a", menu).forEach(function (a) { a.addEventListener("click", function () { menu.open = false; }); });
+  var menus = $$(".menu,.drop");
+  menus.forEach(function (menu) {
+    $$("nav a,div a", menu).forEach(function (a) { a.addEventListener("click", function () { menu.open = false; }); });
     d.addEventListener("click", function (e) { if (!menu.contains(e.target)) menu.open = false; });
     menu.addEventListener("keydown", function (e) { if (e.key === "Escape") { menu.open = false; $("summary", menu).focus(); } });
-  }
+  });
   var about = $("#about");
   $$("[data-about]").forEach(function (b) { b.addEventListener("click", function () { about.showModal(); }); });
   if (about) about.addEventListener("click", function (e) { if (e.target === about) about.close(); });
-
-  /* ---- the laundry drawing: its doors open and shut ---- */
-  var draw = $("[data-draw]");
-  if (draw) draw.addEventListener("click", function () {
-    var shut = $(".plan").classList.toggle("shutup"); draw.textContent = shut ? "Open the doors" : "Shut the doors";
-  });
 
   /* ---- "Why these pages?" opens by itself 5 seconds after the page loads, once a visit. It waits while someone is typing
      or has another panel open, and never opens for Google's speed test. ---- */
@@ -157,7 +100,7 @@
     if (!/Lighthouse|PageSpeed|Speed Insights/i.test(navigator.userAgent) && !seenWhy()) {
       var tryWhy = function () {
         if (seenWhy()) return;
-        if (typing() || $("dialog[open]") || (menu && menu.open)) { setTimeout(tryWhy, 2000); return; }
+        if (typing() || $("dialog[open]") || menus.some(function (m) { return m.open; })) { setTimeout(tryWhy, 2000); return; }
         openWhy();
       };
       setTimeout(tryWhy, 5000);
